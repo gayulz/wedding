@@ -391,7 +391,7 @@ PRIVATE_BRIDE_ACCOUNT=1234567890
 
 첫 화면에 크게 뜨는 이름은 `FIRST_NAME`이 아니라 `PRIVATE_GROOM_NAME` / `PRIVATE_BRIDE_NAME`입니다. 이 둘을 빠뜨리면 첫 화면부터 `신랑 💍 신부`입니다.
 
-`FIRST_NAME`은 `components/ThankYou.tsx:147` 한 곳에서만 쓰이는데, 그 줄이 정적 기본값을 읽기 때문에 지금은 값을 넣어도 화면에 안 나옵니다. [5-(3)](#3-감사-화면-날짜--componentsthankyoutsx)을 같이 고쳐야 살아납니다.
+`FIRST_NAME`은 `components/ThankYou.tsx:147` 한 곳에서만 쓰이는데, 그 줄이 정적 기본값을 읽기 때문에 지금은 값을 넣어도 화면에 안 나옵니다. [5-(3)](#3-감사-화면-날짜--configsitets)을 같이 고쳐야 살아납니다.
 
 ### 브라우저용 값
 
@@ -443,8 +443,10 @@ const ALLOWED_ORIGINS = [
 1. 사이트 전용 Firebase 프로젝트에서 Firestore를 프로덕션 모드로 만드세요. `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`를 설정하세요. 필수값이 비어 있거나 예제값이면 참석 등록과 방명록을 사용할 수 없습니다.
 2. Authentication에서 익명 로그인과 이메일/비밀번호 로그인을 활성화하세요. 이메일 계정을 두 개 만듭니다. 하나는 관리자용이고 하나는 방명록 함수 전용입니다.
 3. Firestore 콘솔에서 `access/admin` 문서의 문자열 필드 `uid`에 관리자의 Authentication UID를 넣으세요. `access/writer` 문서의 `uid`에는 함수 계정의 UID를 넣으세요. 각 계정은 다른 비밀번호를 사용합니다.
-4. 함수 환경에 `GUESTBOOK_API_KEY`, `GUESTBOOK_WRITER_EMAIL`과 `GUESTBOOK_WRITER_PASSWORD`를 등록하세요. 함수 런타임에서도 같은 프로젝트의 `VITE_FIREBASE_PROJECT_ID`를 읽을 수 있어야 합니다. 함수 전용 API 키에는 브라우저 리퍼러 제한을 적용할 수 없습니다. 운영자 콘솔에서 함수가 사용하는 Firebase Authentication과 Firestore API로 용도를 제한하세요. 서버 계정 값에는 `VITE_` 접두사를 붙이지 마세요. 공개 배포 미리보기에는 운영 자격증명을 제공하지 마세요.
-5. `firestore.rules`가 전체 데이터베이스 규칙입니다. 전용 프로젝트에서 다른 앱이 사용 중인지 먼저 확인하세요. 기존 프로젝트라면 새 공개 컬렉션과 권한 문서의 출처 및 내용을 관리자 콘솔에서 확인한 후 적용하세요. 배포 권한이 있는 계정으로 `firebase deploy --only firestore:rules --project <본인-프로젝트-ID>`를 실행하고 나서 앱과 함수를 함께 배포하세요.
+4. 같은 Firebase 프로젝트를 Google Cloud 콘솔에서 선택하세요. **API 및 서비스 > 사용자 인증 정보 > 사용자 인증 정보 만들기 > API 키**에서 방명록 함수 전용 키를 발급하세요. 이 키를 `GUESTBOOK_API_KEY`로 사용합니다. 키의 API 제한에서 Identity Toolkit API(로그인), Token Service API(토큰 갱신), Cloud Firestore API를 허용하세요. 서버에서 호출하므로 웹사이트 리퍼러 제한은 적용하지 마세요. [Firebase API 키 관리](https://firebase.google.com/docs/projects/api-keys)
+5. Netlify의 **Project configuration > Environment variables**에 `GUESTBOOK_API_KEY`, `GUESTBOOK_WRITER_EMAIL`, `GUESTBOOK_WRITER_PASSWORD`를 함수 전용 값으로 등록하세요. `VITE_FIREBASE_PROJECT_ID`는 웹 빌드와 함수가 함께 사용하므로 **Builds와 Functions** 범위를 모두 포함해야 합니다. Builds에만 두면 방명록 함수가 HTTP 503을 반환합니다. 함수 전용 값에는 브라우저에 노출되는 `VITE_` 접두사를 붙이지 마세요. 운영 계정 값은 Production 배포에만 제공하세요. [Netlify 함수 환경변수](https://docs.netlify.com/build/functions/environment-variables/)
+6. 규칙을 배포할 컴퓨터에서 `npm install -g firebase-tools`로 CLI를 설치하세요. `firebase login`으로 본인 프로젝트의 규칙 배포 권한이 있는 Google 계정에 로그인하고 `firebase projects:list`에서 대상 프로젝트 ID를 확인하세요. [Firebase CLI 설치와 로그인](https://firebase.google.com/docs/cli)
+7. `firestore.rules`는 전체 데이터베이스 규칙입니다. 같은 프로젝트를 쓰는 다른 앱이 있는지 먼저 확인하세요. 기존 프로젝트에서는 새 공개 컬렉션과 권한 문서의 출처 및 내용을 관리자 콘솔에서 확인하세요. 프로젝트 루트에서 `firebase deploy --only firestore:rules --project <본인-프로젝트-ID>`를 실행한 뒤 앱과 함수를 함께 배포하세요.
 
 | 경로 | 데이터와 접근 권한 |
 |---|---|
@@ -516,7 +518,7 @@ const ALLOWED_ORIGINS = [
 Firestore 규칙과 `VITE_FIREBASE_*`를 확인하세요. Firebase Authentication에서 익명 로그인을 켰는지도 확인하세요.
 
 **이름이 계속 `신랑`, `신부`로 나옵니다**
-`PRIVATE_` 환경변수가 배포 플랫폼에 등록됐는지, 환경변수 추가 후 재배포했는지, `usePrivateInfo.ts`가 아직 더미를 반환하고 있진 않은지 보세요. 감사 화면만 안 바뀐다면 [5-(3)](#3-감사-화면-날짜--componentsthankyoutsx)의 정적 import 문제입니다.
+`PRIVATE_` 환경변수가 배포 플랫폼에 등록됐는지, 환경변수 추가 후 재배포했는지, `usePrivateInfo.ts`가 아직 더미를 반환하고 있진 않은지 보세요. 감사 화면만 안 바뀐다면 [5-(3)](#3-감사-화면-날짜--configsitets)의 정적 import 문제입니다.
 
 **로컬에서만 이름이 안 뜹니다**
 `npm run dev`에는 `/api` 프록시가 없습니다. `netlify dev`를 쓰시거나 개발 모드 분기를 두세요.
@@ -577,9 +579,22 @@ Firestore 규칙과 `VITE_FIREBASE_*`를 확인하세요. Firebase Authenticatio
 │   └── useModalBackHandler.ts  # 뒤로가기·ESC로 모달 닫기
 ├── lib/
 │   ├── firebase.ts
-│   └── image-loader.ts
-├── netlify/functions/private-info.ts
-├── api/private-info.ts
+│   ├── image-loader.ts
+│   └── settings.mjs            # 환경 설정값과 참석 응답 ID 처리
+├── firebase.json               # Firestore 규칙 파일 지정
+├── firestore.rules             # 하객과 관리자 접근 권한
+├── server/guestbook.mjs        # 방명록 작성 및 수정
+├── netlify/functions/
+│   ├── guestbook.mjs
+│   └── private-info.ts
+├── api/                        # Vercel 함수
+│   ├── guestbook.ts
+│   └── private-info.ts
+├── tests/
+│   ├── firestore.test.mjs
+│   ├── guestbook-api.test.mjs
+│   └── security.test.mjs
+├── .githooks/pre-commit        # 커밋 전 테스트
 └── public/demo-images/         # 데모용 AI 일러스트
 ```
 

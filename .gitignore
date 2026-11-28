@@ -42,9 +42,12 @@ dist-ssr
 .DS_Store
 Thumbs.db
 
-# Firebase (optional, but keep config files)
-# firebase-debug.log
-# .firebase/
+# Firebase
+*firebase-adminsdk*.json
+serviceAccountKey*.json
+google-credentials*.json
+.firebase/
+firebase-debug.log
 
 # Temporary files
 *.tmp

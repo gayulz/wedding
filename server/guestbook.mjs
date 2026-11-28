@@ -22,7 +22,7 @@ function writerDb(config) {
     const app = getApps().find(a => a.name === 'guestbook-writer') ||
       initializeApp({apiKey:config.apiKey, projectId:config.projectId}, 'guestbook-writer');
     connection = signInWithEmailAndPassword(getAuth(app), config.email, config.password)
-      .then(() => getFirestore(app)).catch(error => { connection = undefined; throw error; });
+      .then(() => getFirestore(app));
   }
   return connection;
 }
@@ -63,9 +63,12 @@ export async function handleGuestbook(method, data, env = process.env) {
   const config = { apiKey: setting(env.GUESTBOOK_API_KEY), projectId: setting(env.VITE_FIREBASE_PROJECT_ID),
     email: env.GUESTBOOK_WRITER_EMAIL, password: env.GUESTBOOK_WRITER_PASSWORD };
   if (!Object.values(config).every(Boolean)) return 503;
+  let requestConnection;
   try {
-    return await saveGuestbook(await writerDb(config), method, data);
+    requestConnection = writerDb(config);
+    return await saveGuestbook(await requestConnection, method, data);
   } catch {
+    if (connection === requestConnection) connection = undefined;
     return 503;
   }
 }
