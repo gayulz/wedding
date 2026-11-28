@@ -1,9 +1,12 @@
 import { promisify } from 'node:util';
 import { scrypt, randomBytes, timingSafeEqual } from 'node:crypto';
-import { initializeApp, getApps } from 'firebase/app';
+import { FirebaseError, initializeApp, getApps } from 'firebase/app';
 import { getAuth, signInWithEmailAndPassword } from 'firebase/auth';
-import { collection, doc, getFirestore, runTransaction, serverTimestamp, writeBatch } from 'firebase/firestore/lite';
+import { collection, doc, getFirestore, runTransaction, serverTimestamp, setLogLevel, writeBatch } from 'firebase/firestore/lite';
 import { setting } from '../lib/settings.mjs';
+
+// 실패한 쓰기 요청에는 방명록 본문과 비밀번호 검증값이 포함된다.
+setLogLevel('silent');
 
 const derive = promisify(scrypt);
 export async function makeVerifier(pin) {
@@ -64,10 +67,14 @@ export async function handleGuestbook(method, data, env = process.env) {
     email: env.GUESTBOOK_WRITER_EMAIL, password: env.GUESTBOOK_WRITER_PASSWORD };
   if (!Object.values(config).every(Boolean)) return 503;
   let requestConnection;
+  let stage = 'connect';
   try {
     requestConnection = writerDb(config);
-    return await saveGuestbook(await requestConnection, method, data);
-  } catch {
+    const db = await requestConnection;
+    stage = method === 'POST' ? 'create' : 'edit';
+    return await saveGuestbook(db, method, data);
+  } catch (error) {
+    console.error({type: error instanceof FirebaseError ? 'FirebaseError' : 'Error', stage});
     if (connection === requestConnection) connection = undefined;
     return 503;
   }
