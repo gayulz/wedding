@@ -8,6 +8,7 @@
  * @since 2026-01-31
  */
 
+import { demoInfo, demoOrigin } from '../config/demo-info';
 import { siteConfig, uiText } from '../config';
 
 /**
@@ -126,4 +127,5 @@ ${siteConfig.location.name} ${siteConfig.location.hall}`,
  * 기본 weddingData (하위 호환성 유지)
  * 새로운 컴포넌트는 usePrivateInfo + createWeddingData 조합 사용 권장
  */
-export const weddingData = createWeddingData();
+const isDemo = typeof window !== 'undefined' && window.location.origin === demoOrigin;
+export const weddingData = createWeddingData(isDemo ? demoInfo : undefined);

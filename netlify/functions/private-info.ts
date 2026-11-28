@@ -1,3 +1,5 @@
+import { demoInfo, demoOrigin } from '../../config/demo-info';
+import { privateInfoFromEnv } from '../../lib/private-info';
 import { Handler, HandlerEvent, HandlerContext } from '@netlify/functions';
 
 /**
@@ -53,69 +55,8 @@ export const handler: Handler = async (event: HandlerEvent, context: HandlerCont
     }
 
     // 환경변수에서 민감정보 로드
-    const privateInfo = {
-        groom: {
-            name: process.env.PRIVATE_GROOM_NAME || '신랑',
-            firstName: process.env.PRIVATE_GROOM_FIRST_NAME || '신랑',
-            phone: process.env.PRIVATE_GROOM_PHONE || '010-****-****',
-            parents: {
-                mother: {
-                    name: process.env.PRIVATE_GROOM_MOTHER_NAME || '어머니',
-                    phone: process.env.PRIVATE_GROOM_MOTHER_PHONE || '010-****-****'
-                },
-                relation: '아들'
-            }
-        },
-        bride: {
-            name: process.env.PRIVATE_BRIDE_NAME || '신부',
-            firstName: process.env.PRIVATE_BRIDE_FIRST_NAME || '신부',
-            phone: process.env.PRIVATE_BRIDE_PHONE || '010-****-****',
-            parents: {
-                father: {
-                    name: process.env.PRIVATE_BRIDE_FATHER_NAME || '아버지',
-                    phone: process.env.PRIVATE_BRIDE_FATHER_PHONE || '010-****-****'
-                },
-                relation: '딸'
-            }
-        },
-        accounts: {
-            groom: [
-                {
-                    bank: process.env.PRIVATE_GROOM_MOTHER_BANK || '은행',
-                    name: process.env.PRIVATE_GROOM_MOTHER_NAME || '어머니',
-                    num: process.env.PRIVATE_GROOM_MOTHER_ACCOUNT || '****************'
-                },
-                {
-                    bank: process.env.PRIVATE_GROOM_BANK || '은행',
-                    name: process.env.PRIVATE_GROOM_NAME || '신랑',
-                    num: process.env.PRIVATE_GROOM_ACCOUNT || '****************'
-                }
-            ],
-            bride: [
-                {
-                    bank: process.env.PRIVATE_BRIDE_BANK || '은행',
-                    name: process.env.PRIVATE_BRIDE_NAME || '신부',
-                    num: process.env.PRIVATE_BRIDE_ACCOUNT || '****************'
-                }
-            ]
-        },
-        images: {
-            hero: process.env.PRIVATE_IMAGE_HERO || '',
-            gallery: [
-                process.env.PRIVATE_IMAGE_GALLERY_1 || '',
-                process.env.PRIVATE_IMAGE_GALLERY_2 || '',
-                process.env.PRIVATE_IMAGE_GALLERY_3 || '',
-                process.env.PRIVATE_IMAGE_GALLERY_4 || '',
-                process.env.PRIVATE_IMAGE_GALLERY_5 || '',
-                process.env.PRIVATE_IMAGE_GALLERY_6 || '',
-                process.env.PRIVATE_IMAGE_GALLERY_7 || '',
-                process.env.PRIVATE_IMAGE_GALLERY_8 || '',
-                process.env.PRIVATE_IMAGE_GALLERY_9 || '',
-                process.env.PRIVATE_IMAGE_GALLERY_10 || ''
-            ].filter(url => url !== ''),
-            closing: process.env.PRIVATE_IMAGE_CLOSING || ''
-        }
-    };
+    const demo = process.env.URL === demoOrigin || event.rawUrl?.startsWith(demoOrigin + '/');
+    const privateInfo = demo ? demoInfo : privateInfoFromEnv(process.env);
 
     return {
         statusCode: 200,
