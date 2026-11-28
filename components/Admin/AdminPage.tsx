@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { db } from '@/lib/firebase';
-import { doc, getDoc } from 'firebase/firestore';
+import { auth, db, setupMessage } from '@/lib/firebase';
+import { doc, getDocFromServer } from 'firebase/firestore';
+import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import Dashboard from './Dashboard';
 
 const AdminPage: React.FC = () => {
@@ -11,43 +12,40 @@ const AdminPage: React.FC = () => {
     const [loading, setLoading] = useState(false);
 
     useEffect(() => {
-        const auth = localStorage.getItem('bodmin_auth');
-        if (auth === 'true') {
-            setIsAuthenticated(true);
-        }
+        if (!auth || !db) return;
+        let active = true;
+        const unsubscribe = onAuthStateChanged(auth, async user => {
+            setIsAuthenticated(false);
+            if (!user || user.isAnonymous) return;
+            try {
+                const role = await getDocFromServer(doc(db, 'access', 'admin'));
+                if (active && auth.currentUser === user) setIsAuthenticated(role.exists() && role.data().uid === user.uid);
+            } catch {
+                if (active && auth.currentUser === user) setError('관리 권한을 확인할 수 없습니다.');
+            }
+        });
+        return () => { active = false; unsubscribe(); };
     }, []);
 
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (!auth) return;
         setLoading(true);
         setError('');
 
         try {
-            const adminDocRef = doc(db, 'bodmin', 'admin');
-            const adminDoc = await getDoc(adminDocRef);
-
-            if (adminDoc.exists()) {
-                const data = adminDoc.data();
-                if (data.id === id && data.pwd === pwd) {
-                    setIsAuthenticated(true);
-                    localStorage.setItem('bodmin_auth', 'true');
-                } else {
-                    setError('아이디 또는 비밀번호가 일치하지 않습니다.');
-                }
-            } else {
-                setError('관리자 설정이 없습니다.');
-            }
+            await signInWithEmailAndPassword(auth, id.trim(), pwd);
+            setPwd('');
         } catch (err) {
-            console.error(err);
             setError('로그인 중 오류가 발생했습니다.');
         } finally {
             setLoading(false);
         }
     };
 
-    const handleLogout = () => {
+    const handleLogout = async () => {
         setIsAuthenticated(false);
-        localStorage.removeItem('bodmin_auth');
+        await signOut(auth);
     };
 
     if (isAuthenticated) {
@@ -61,13 +59,13 @@ const AdminPage: React.FC = () => {
 
                 <form onSubmit={handleLogin} className="space-y-6">
                     <div>
-                        <label className="block text-xl mb-2">ID</label>
+                        <label className="block text-xl mb-2">이메일</label>
                         <input
-                            type="text"
+                            type="email"
                             value={id}
                             onChange={(e) => setId(e.target.value)}
                             className="w-full bg-transparent border-2 border-white p-3 text-lg outline-none focus:border-yellow-400 transition-colors rounded-none"
-                            placeholder="아이디를 입력하세요"
+                            placeholder="관리자 이메일을 입력하세요"
                         />
                     </div>
 
@@ -88,10 +86,10 @@ const AdminPage: React.FC = () => {
 
                     <button
                         type="submit"
-                        disabled={loading}
+                        disabled={loading || !auth}
                         className="w-full border-2 border-white py-4 text-xl hover:bg-white hover:text-black transition-all mt-8 rounded-none"
                     >
-                        {loading ? '확인 중...' : '로 그 인'}
+                        {!auth ? setupMessage : loading ? '확인 중...' : '로그인'}
                     </button>
                 </form>
             </div>

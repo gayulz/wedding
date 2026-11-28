@@ -3,6 +3,10 @@ import { uiText } from '@/config/ui-text';
 import { loadImage } from '@/lib/image-loader';
 import { useWeddingData } from '@/hooks/useWeddingData';
 
+import { setting } from '@/lib/settings.mjs';
+
+const kakaoKey = setting(import.meta.env.VITE_KAKAO_API_KEY);
+
 declare global {
     interface Window {
         Kakao: any;
@@ -14,18 +18,12 @@ const ShareButton: React.FC = () => {
     const [isKakaoReady, setIsKakaoReady] = useState(false);
 
     useEffect(() => {
+        if (!kakaoKey) return;
         // Kakao SDK 로드 대기 및 초기화
         const initializeKakao = () => {
             if (window.Kakao && !window.Kakao.isInitialized()) {
-                const kakaoKey = import.meta.env.VITE_KAKAO_API_KEY;
-                console.log('카카오 API 키 확인:', kakaoKey ? '존재함' : '없음');
-                if (kakaoKey) {
-                    window.Kakao.init(kakaoKey);
-                    console.log('카카오 SDK 초기화 완료');
-                    setIsKakaoReady(true);
-                } else {
-                    console.error('카카오 API 키가 없습니다.');
-                }
+                window.Kakao.init(kakaoKey);
+                setIsKakaoReady(true);
             } else if (window.Kakao && window.Kakao.isInitialized()) {
                 console.log('카카오 SDK 이미 초기화됨');
                 setIsKakaoReady(true);
@@ -101,7 +99,7 @@ const ShareButton: React.FC = () => {
         <button
             onClick={handleShare}
             disabled={!isKakaoReady}
-            title={isKakaoReady ? uiText.share.kakao.tooltip.ready : uiText.share.kakao.tooltip.loading}
+            title={!kakaoKey ? "공유 키가 설정되지 않았습니다." : isKakaoReady ? uiText.share.kakao.tooltip.ready : uiText.share.kakao.tooltip.loading}
             className={`absolute bottom-8 right-8 z-[60] w-12 h-12 rounded-full shadow-[0_4px_20px_rgba(0,0,0,0.08)] flex items-center justify-center transition-all duration-300 border border-[#e8dfdf] ${isKakaoReady
                 ? 'bg-[#ffffff]/90 backdrop-blur-sm text-[#5a4d4d] hover:bg-[#fffbf2] hover:text-[#3c1e1e] hover:border-[#d4c5c5] hover:scale-105 hover:shadow-[0_4px_25px_rgba(60,30,30,0.12)] cursor-pointer'
                 : 'bg-gray-100/50 text-gray-300 cursor-not-allowed opacity-60'

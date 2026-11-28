@@ -21,12 +21,12 @@
 | 오프닝 | 심장 박동 애니메이션과 함께 인사말이 한 글자씩 타이핑됩니다 |
 | 히어로 | 대표 사진, 신랑신부 이름. 3.5초 뒤 자동으로 다음 화면 |
 | 인사말 | 초대 문구, 양가 연락처 모달 |
-| 참석 의사 | 신랑측/신부측, 참석 여부, 성인·미취학아동 인원. 같은 이름+번호로 다시 내면 덮어씁니다 |
+| 참석 의사 | 신랑측/신부측, 참석 여부, 성인과 미취학 아동 인원. 같은 브라우저에서 같은 이름과 번호 끝 네 자리로 다시 제출하면 갱신합니다 |
 | 인터뷰 | Q&A 세 문항. 신랑 답변과 신부 답변을 나눠 보여줍니다 |
 | 갤러리 | 가로 드래그 캐러셀. 눌러서 전체화면, 스와이프로 넘김 |
 | 오시는 길 | 네이버 지도, 주소 복사, 네이버·카카오·티맵 길찾기, 자가용/버스/기차 안내 |
 | 마음 전하실 곳 | 양가 계좌 탭. 한 번 눌러 계좌번호 복사 |
-| 방명록 | 이름·비밀번호·메시지. 비밀번호로 본인 글 수정 |
+| 방명록 | 공개 별명과 메시지. 작성 비밀번호로 본인 글 수정 |
 | 감사 화면 | 예식이 끝난 뒤 쓰는 별도 화면. 첫 만남 D+n, 결혼 D+n 표시 |
 
 여기에 카카오톡 공유 카드, 개나리 꽃잎이 흩날리는 배경, 하객 응답을 확인하는 관리자 화면이 붙어 있습니다.
@@ -79,7 +79,7 @@ npm run dev
 
 같은 와이파이를 쓰는 휴대폰에서도 볼 수 있습니다. 터미널에 찍히는 `Network:` 주소(`http://192.168.0.5:3000` 같은)를 폰 브라우저에 넣어보세요. 청첩장은 결국 폰에서 보는 물건입니다. PC 화면만 보고 다 됐다고 판단하면 나중에 후회합니다.
 
-명령은 세 개뿐입니다.
+로컬에서 사용하는 명령입니다.
 
 ```bash
 npm run dev       # 개발 서버
@@ -87,7 +87,7 @@ npm run build     # 빌드 → dist/
 npm run preview   # 빌드 결과 확인
 ```
 
-테스트 코드는 없습니다. 날짜에 쫓겨 만든 물건이라 그렇습니다.
+보안 회귀 테스트는 `npm test`로 실행합니다. Java 17 이상과 Firestore Emulator JAR가 필요합니다. Firebase CLI의 `firebase setup:emulators:firestore`로 받은 JAR 경로를 `FIRESTORE_EMULATOR_JAR`에 지정하세요. 기본 경로는 `~/.cache/firebase/emulators/cloud-firestore-emulator-v1.19.8.jar`입니다. 여기서는 해당 버전과 Java 17로 검증했습니다. 테스트가 로컬 에뮬레이터를 시작하고 종료합니다. 새 체크아웃에서는 `git config --local core.hooksPath .githooks`를 한 번 실행하면 커밋 전에 같은 테스트가 자동으로 실행됩니다.
 
 ---
 
@@ -151,24 +151,7 @@ Netlify와 Vercel 중 하나만 쓰시면 됩니다. 둘 다 서버리스 함수
 3. **Web 서비스 URL**에 사이트 주소와 `http://localhost:3000` 등록
 4. 발급된 Client ID를 `VITE_NAVER_MAP_CLIENT_ID`에 넣기
 
-지금 새로 발급받으시면 **`components/Location.tsx` 36번 줄도 함께 고쳐야 합니다.** 네이버가 콘솔을 개편하면서 SDK 파라미터가 `ncpClientId`에서 `ncpKeyId`로 바뀌었습니다. 이 코드는 아직 옛 파라미터를 씁니다.
-
-```ts
-// components/Location.tsx:36 — 현재
-script.src = `https://oapi.map.naver.com/openapi/v3/maps.js?ncpClientId=${clientId}`;
-
-// 새 콘솔에서 발급받았다면
-script.src = `https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${clientId}`;
-```
-
-그리고 **30번 줄의 fallback 키를 반드시 지우세요.**
-
-```ts
-// components/Location.tsx:30
-const clientId = (envClientId && envClientId.length > 5) ? envClientId : 'tmyfa04oa3';
-```
-
-환경변수가 비어 있으면 저 문자열로 넘어가는데, 제 키입니다. 제가 그 앱을 지우거나 도메인 제한을 조이면 두 분 청첩장에서 지도가 사라집니다. 하필 결혼식 당일에요.
+본인 앱에 맞는 SDK 파라미터를 확인하세요. 이 예제의 `components/Location.tsx`는 `ncpClientId`를 사용합니다. 새 콘솔에서 `ncpKeyId`를 발급받았다면 해당 이름으로 바꾸세요. 키가 없으면 지도 위치에 안내가 표시됩니다.
 
 ### 티맵 (선택)
 
@@ -208,19 +191,9 @@ const fetchData = async (): Promise<PrivateInfo> => {
 > if (import.meta.env.DEV) return { /* 더미 */ };
 > ```
 
-### (2) 방명록 — `components/Guestbook.tsx`
+### (2) 방명록
 
-Firebase 연결을 떼고 `useState`에 데모 글 세 개를 박아둔 상태입니다. 파일 4번 줄에 `// Firebase 관련 import 제거 및 로컬 데모 환경 구성`이라고 적혀 있는 부분입니다.
-
-솔직히 말씀드리면 여기가 제일 손이 많이 갑니다. 파일이 645줄이고 데이터를 불러오던 `useEffect`가 통째로 사라진 상태라, 지우는 게 아니라 새로 써야 합니다.
-
-- 목록 구독은 `components/Admin/GuestbookManager.tsx`의 `onSnapshot` 패턴
-- 저장·수정은 `components/Rsvp.tsx`의 `addDoc` / `updateDoc` 패턴
-- `MockTimestamp` 클래스를 지우고 Firestore의 `Timestamp`로 되돌리기
-
-두 파일을 다 봐야 합니다. `GuestbookManager`에는 구독과 삭제만, `Rsvp`에는 조회와 추가·수정만 있습니다.
-
-방명록을 빼고 가셔도 됩니다. 요즘은 축하 메시지가 카톡 단톡방에 다 모이더군요.
+청첩장 본문과 감사 화면은 같은 방명록을 보여줍니다. 하객이 적은 별명과 메시지는 공개됩니다. 작성과 수정에는 같은 도메인의 `/api/guestbook` 서버 함수가 필요합니다. 로컬에서 함수까지 확인하려면 `netlify dev`를 사용하세요. 설정 순서는 아래 Firestore 보안 규칙 절에 있습니다.
 
 ### (3) 감사 화면 날짜 — `config/site.ts`
 
@@ -467,74 +440,24 @@ const ALLOWED_ORIGINS = [
 
 ## Firestore 보안 규칙
 
-하객이 로그인 없이 글을 남기는 구조라 익명 읽기·쓰기를 열어둘 수밖에 없습니다. 대신 날짜로 유효기간을 겁니다.
+1. 사이트 전용 Firebase 프로젝트에서 Firestore를 프로덕션 모드로 만드세요. `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`를 설정하세요. 필수값이 비어 있거나 예제값이면 참석 등록과 방명록을 사용할 수 없습니다.
+2. Authentication에서 익명 로그인과 이메일/비밀번호 로그인을 활성화하세요. 이메일 계정을 두 개 만듭니다. 하나는 관리자용이고 하나는 방명록 함수 전용입니다.
+3. Firestore 콘솔에서 `access/admin` 문서의 문자열 필드 `uid`에 관리자의 Authentication UID를 넣으세요. `access/writer` 문서의 `uid`에는 함수 계정의 UID를 넣으세요. 각 계정은 다른 비밀번호를 사용합니다.
+4. 함수 환경에 `GUESTBOOK_API_KEY`, `GUESTBOOK_WRITER_EMAIL`과 `GUESTBOOK_WRITER_PASSWORD`를 등록하세요. 함수 런타임에서도 같은 프로젝트의 `VITE_FIREBASE_PROJECT_ID`를 읽을 수 있어야 합니다. 함수 전용 API 키에는 브라우저 리퍼러 제한을 적용할 수 없습니다. 운영자 콘솔에서 함수가 사용하는 Firebase Authentication과 Firestore API로 용도를 제한하세요. 서버 계정 값에는 `VITE_` 접두사를 붙이지 마세요. 공개 배포 미리보기에는 운영 자격증명을 제공하지 마세요.
+5. `firestore.rules`가 전체 데이터베이스 규칙입니다. 전용 프로젝트에서 다른 앱이 사용 중인지 먼저 확인하세요. 기존 프로젝트라면 새 공개 컬렉션과 권한 문서의 출처 및 내용을 관리자 콘솔에서 확인한 후 적용하세요. 배포 권한이 있는 계정으로 `firebase deploy --only firestore:rules --project <본인-프로젝트-ID>`를 실행하고 나서 앱과 함수를 함께 배포하세요.
 
-```javascript
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    // 이 날짜가 지나면 전부 잠깁니다. 본인 일정으로 바꾸세요.
-    function isOpen() {
-      return request.time < timestamp.date(2026, 9, 30);
-    }
+| 경로 | 데이터와 접근 권한 |
+|---|---|
+| `rsvp` | 인증된 하객이 자기 응답을 저장합니다. 관리자만 목록과 개별 응답을 읽고 삭제할 수 있습니다. 브라우저 데이터를 지우거나 기기를 바꾸면 별도 응답이 생길 수 있습니다. |
+| `guestbookPublic` | 별명, 메시지, 작성 시각을 공개합니다. 함수가 작성하고 수정합니다. |
+| `guestbookSecrets` | 글마다 다른 salt와 scrypt 해시, 비밀번호 오류 횟수를 보관합니다. 함수가 변경하고 관리자 삭제 시 공개 글과 함께 지웁니다. |
+| `guestbook`, `bodmin` | 이전 버전의 방명록과 관리자 문서입니다. 클라이언트 접근을 차단합니다. |
 
-    match /rsvp/{doc} {
-      allow read, write: if isOpen();
-    }
-    match /guestbook/{doc} {
-      allow read, write: if isOpen();
-    }
-    match /bodmin/{doc} {
-      allow read: if isOpen();
-      allow write: if false;      // 관리자 계정은 콘솔에서만
-    }
-  }
-}
-```
-
-**읽기를 닫으면 안 됩니다.** 하객 화면이 직접 읽습니다. RSVP는 제출 전에 이름+번호로 중복 문서를 조회하고(`components/Rsvp.tsx:51`), 방명록은 목록 표시와 비밀번호 대조를 브라우저에서 합니다. 읽기 권한을 막으면 관리자 화면이 아니라 하객 화면이 먼저 깨집니다.
-
-**만료일은 넉넉하게 잡으세요.** 예식 후 감사 화면에도 방명록이 그대로 붙어 있어서, 쓰기를 일찍 막으면 하객이 축하 글을 못 남기고 원인 모를 실패만 봅니다. 관리자 화면의 삭제 기능도 쓰기 권한을 씁니다.
-
-### 알아두셔야 할 것
-
-이 구조는 안전하지 않습니다.
-
-`read`가 열려 있는 동안 브라우저 콘솔에서 문서를 읽는 것만으로 **하객 실명과 휴대전화번호 전체, 참석 여부, 방명록 비밀번호가 다 보입니다.** 방명록 비밀번호는 Firestore에 평문으로 저장되고 브라우저가 문자열 비교로 대조합니다. 관리자 비밀번호도 같은 방식입니다. `write`가 열려 있으니 남의 방명록 글을 수정하거나 지우는 것도 막지 못합니다.
-
-청첩장 수명이 두어 달이라 저는 이 정도로 타협했습니다. 마음에 걸리시면 선택지가 있습니다.
-
-- 조회를 전부 서버리스 함수로 옮기고 Firestore 읽기 권한을 닫으세요. 다만 RSVP 중복 확인까지 같이 옮겨야 합니다. 하객 화면도 읽기를 씁니다
-- 관리자 페이지를 안 쓰고 Firebase 콘솔에서 직접 보세요. 확인은 어차피 하루 한 번이면 됩니다
-- 예식이 끝나면 컬렉션을 통째로 지우세요. 제일 확실합니다
-
-### 컬렉션 구조
-
-| 컬렉션 | 용도 | 필드 |
-|--------|------|------|
-| `rsvp` | 참석 의사 | `guest`, `guest_name`, `guest_phone`, `visited`, `adult_count`, `child_count`, `timestamp` |
-| `guestbook` | 방명록 | `name`, `password`, `message`, `createdAt` |
-| `bodmin` | 관리자 계정 | `id`, `pwd` (문서 ID는 `admin` 고정) |
-
----
+기존 방명록을 보관할 때는 공개를 허용한 별명과 본문만 검토해서 새 공개 컬렉션에 옮기세요. 예전 비밀번호가 노출됐을 가능성이 있다면 폐기하고 이전 글은 `legacy_`로 시작하는 새 ID로 옮기세요. 이 ID의 글은 수정 버튼을 숨기고 비밀번호 문서를 만들지 않습니다. 구버전 RSVP는 관리자 목록에 그대로 표시됩니다.
 
 ## 관리자 화면
 
-주소 뒤에 `?admin=true`를 붙이면 하객 응답을 볼 수 있습니다.
-
-```
-https://내-사이트.netlify.app?admin=true
-```
-
-쓰기 전에 Firebase 콘솔에서 계정을 만들어두세요.
-
-1. Firestore Database → 컬렉션 시작
-2. 컬렉션 ID `bodmin`, 문서 ID `admin`
-3. 필드 두 개: `id`(문자열), `pwd`(문자열)
-
-RSVP 목록과 방명록 관리 탭이 있고, 각각 삭제가 됩니다. 로그인 상태는 `localStorage`에 저장되니 매번 다시 칠 필요는 없습니다.
-
-앞서 말씀드린 대로 간이 인증입니다. **다른 데서 쓰는 비밀번호는 쓰지 마세요.**
+청첩장 주소 뒤에 `?admin=true`를 붙이고 관리자 이메일과 비밀번호로 로그인하세요. 권한은 Firestore에서 UID로 확인합니다. 관리자 화면에서 참석 목록을 조회하고 응답이나 방명록 글을 삭제할 수 있습니다. 공용 기기에서는 확인 후 로그아웃하세요.
 
 ---
 
@@ -567,7 +490,7 @@ RSVP 목록과 방명록 관리 탭이 있고, 각각 삭제가 됩니다. 로�
 **마무리**
 - [ ] 오른쪽 아래 데모 토글 버튼이 사라졌는가
 - [ ] `ALLOWED_ORIGINS`에서 내 도메인 외 제거
-- [ ] `Location.tsx`의 fallback 키 제거
+- [ ] 키를 비웠을 때 지도 안내와 참석 기능 비활성 상태 확인
 - [ ] `index.html`의 `og:image` / `og:url`을 내 것으로 교체
 - [ ] 예식 후 감사 화면 날짜가 내 날짜인가
 
@@ -578,7 +501,7 @@ RSVP 목록과 방명록 관리 탭이 있고, 각각 삭제가 됩니다. 로�
 ## 자주 막히는 곳
 
 **지도가 안 뜹니다**
-네이버 클라우드 플랫폼에 도메인을 등록하셨는지 보세요. 새 콘솔에서 발급받으셨다면 `Location.tsx:36`의 파라미터를 `ncpKeyId`로 바꿔야 합니다. 브라우저 콘솔에 `[Naver Map] Loading with Client ID:` 로그가 찍히니 어떤 키를 쓰는지 바로 보입니다.
+본인 앱에 등록한 도메인과 `VITE_NAVER_MAP_CLIENT_ID`를 확인하세요. 새 콘솔을 쓴다면 `Location.tsx`의 SDK 파라미터 이름도 확인하세요.
 
 **카카오 공유 버튼이 무반응입니다**
 `VITE_KAKAO_API_KEY`가 없는 경우입니다. 키는 있는데 "공유 중 오류가 발생했습니다" 알림이 뜨면 도메인 미등록이거나 카카오 링크가 비활성 상태입니다.
@@ -590,7 +513,7 @@ RSVP 목록과 방명록 관리 탭이 있고, 각각 삭제가 됩니다. 로�
 이건 캐시가 맞습니다. [카카오 디버거](https://developers.kakao.com/tool/debugger/sharing)에서 초기화하세요.
 
 **참석 의사가 저장이 안 됩니다**
-Firestore 규칙과 `VITE_FIREBASE_*`를 확인하세요. 규칙 편집기에서 저장 버튼을 안 누르고 나오는 경우가 은근히 많습니다.
+Firestore 규칙과 `VITE_FIREBASE_*`를 확인하세요. Firebase Authentication에서 익명 로그인을 켰는지도 확인하세요.
 
 **이름이 계속 `신랑`, `신부`로 나옵니다**
 `PRIVATE_` 환경변수가 배포 플랫폼에 등록됐는지, 환경변수 추가 후 재배포했는지, `usePrivateInfo.ts`가 아직 더미를 반환하고 있진 않은지 보세요. 감사 화면만 안 바뀐다면 [5-(3)](#3-감사-화면-날짜--componentsthankyoutsx)의 정적 import 문제입니다.
@@ -598,8 +521,8 @@ Firestore 규칙과 `VITE_FIREBASE_*`를 확인하세요. 규칙 편집기에서
 **로컬에서만 이름이 안 뜹니다**
 `npm run dev`에는 `/api` 프록시가 없습니다. `netlify dev`를 쓰시거나 개발 모드 분기를 두세요.
 
-**방명록에 낯선 사람 글이 세 개 있습니다**
-데모 데이터입니다. [5-(2)](#2-방명록--componentsguestbooktsx)를 보세요.
+**방명록을 읽을 수 있지만 작성할 수 없습니다**
+함수 배포 여부, 함수 전용 계정의 설정값과 UID를 확인하세요.
 
 **갤러리 사진 자리가 비어 있습니다**
 `config/images.ts`에서 키를 빠뜨렸을 가능성이 큽니다. 콘솔에 `Image with name "..." not found in config/images.ts` 경고가 뜹니다.
@@ -637,7 +560,7 @@ Firestore 규칙과 `VITE_FIREBASE_*`를 확인하세요. 규칙 편집기에서
 │   ├── Gallery.tsx             # 사진첩
 │   ├── Location.tsx            # 지도, 길찾기, 교통편
 │   ├── Gift.tsx                # 계좌
-│   ├── Guestbook.tsx           # 방명록 (현재 데모 모드)
+│   ├── Guestbook.tsx           # 공개 방명록
 │   ├── Closing.tsx             # 마무리
 │   ├── ThankYou.tsx            # 예식 후 감사 화면
 │   ├── ShareButton.tsx         # 카카오 공유

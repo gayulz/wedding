@@ -5,6 +5,11 @@ import { weddingData } from '@/data/content';
 import { uiText } from '@/config/ui-text';
 import { siteConfig } from '@/config/site';
 
+import { setting } from '@/lib/settings.mjs';
+
+const clientId = setting(import.meta.env.VITE_NAVER_MAP_CLIENT_ID);
+const tmapKey = setting(import.meta.env.VITE_TMAP_API_KEY);
+
 declare global {
   interface Window {
     naver: any;
@@ -16,22 +21,12 @@ const Location: React.FC = () => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null); // Main container ref for scroll logic
   const [mapLoaded, setMapLoaded] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(clientId ? null : '지도 키가 설정되지 않았습니다. 아래 길찾기 버튼을 이용해 주세요.');
   const [copySuccess, setCopySuccess] = useState(false);
 
   // 네이버 지도 SDK 동적 로딩
   useEffect(() => {
-    if (window.naver && window.naver.maps) return;
-
-    // 환경변수 가져오기 및 공백 제거
-    const envClientId = import.meta.env.VITE_NAVER_MAP_CLIENT_ID?.trim();
-
-    // 유효성 검사: 환경변수가 있고 길이가 5자 이상이면 사용, 아니면 Fallback 키 사용
-    const clientId = (envClientId && envClientId.length > 5) ? envClientId : 'tmyfa04oa3';
-
-    // 디버깅을 위한 로그 (배포 후 콘솔에서 확인 가능)
-    console.log('[Naver Map] Loading with Client ID:', clientId);
-
+    if (!clientId || window.naver?.maps) return;
     const script = document.createElement('script');
     script.src = `https://oapi.map.naver.com/openapi/v3/maps.js?ncpClientId=${clientId}`;
     script.async = true;
@@ -80,7 +75,7 @@ const Location: React.FC = () => {
         (position) => {
           const { latitude, longitude } = position.coords;
           const tmapAppUrl = `tmap://route?goalname=${encodeURIComponent(destination.name)}&goaly=${destination.lat}&goalx=${destination.lon}&starty=${latitude}&startx=${longitude}`;
-          const tmapWebUrl = `https://apis.openapi.sk.com/tmap/app/routes?appKey=${import.meta.env.VITE_TMAP_API_KEY}&version=1&format=json&callback=result&goal=${destination.name}&goalY=${destination.lat}&goalX=${destination.lon}&startY=${latitude}&startX=${longitude}`;
+          const tmapWebUrl = `https://apis.openapi.sk.com/tmap/app/routes?appKey=${encodeURIComponent(tmapKey)}&version=1&format=json&callback=result&goal=${destination.name}&goalY=${destination.lat}&goalX=${destination.lon}&startY=${latitude}&startX=${longitude}`;
 
           if (/Android|iPhone|iPad/i.test(navigator.userAgent)) {
             window.location.href = tmapAppUrl;
@@ -91,7 +86,7 @@ const Location: React.FC = () => {
         },
         (error) => {
           console.error(uiText.location.map.locationDenied, error);
-          const tmapWebUrlNoStart = `https://apis.openapi.sk.com/tmap/app/routes?appKey=${import.meta.env.VITE_TMAP_API_KEY}&version=1&format=json&callback=result&goal=${destination.name}&goalY=${destination.lat}&goalX=${destination.lon}`;
+          const tmapWebUrlNoStart = `https://apis.openapi.sk.com/tmap/app/routes?appKey=${encodeURIComponent(tmapKey)}&version=1&format=json&callback=result&goal=${destination.name}&goalY=${destination.lat}&goalX=${destination.lon}`;
           window.open(tmapWebUrlNoStart, '_blank');
         }
       );
@@ -102,6 +97,7 @@ const Location: React.FC = () => {
 
   // ... initNaverMap code ...
   useEffect(() => {
+    if (!clientId) return;
     let mounted = true;
     const initNaverMap = () => {
       try {
@@ -298,9 +294,9 @@ const Location: React.FC = () => {
             <div className="w-8 h-8 flex items-center justify-center rounded-lg overflow-hidden"><img src={loadImage('navermap')} alt="네이버지도" className="w-full h-full object-cover" /></div>
             <span className="text-[11px] text-gray-700 font-medium">{weddingData.location.navigation.naver}</span>
           </a>
-          <button onClick={handleTmapRoute} className="flex flex-row items-center justify-center gap-2 py-3 px-4 rounded-xl bg-white hover:bg-gray-50 transition-all shadow-sm border border-gray-200 cursor-pointer">
+          <button disabled={!tmapKey} title={tmapKey ? undefined : "티맵 키가 설정되지 않았습니다."} onClick={handleTmapRoute} className="flex flex-row items-center justify-center gap-2 py-3 px-4 rounded-xl bg-white hover:bg-gray-50 transition-all shadow-sm border border-gray-200 cursor-pointer">
             <div className="w-8 h-8 flex items-center justify-center rounded-lg overflow-hidden"><img src={loadImage('tmap')} alt="티맵" className="w-full h-full object-cover" /></div>
-            <span className="text-[11px] text-gray-700 font-medium">{weddingData.location.navigation.tmap}</span>
+            <span className="text-[11px] text-gray-700 font-medium">{tmapKey ? weddingData.location.navigation.tmap : "티맵 미설정"}</span>
           </button>
           <a href={`https://map.kakao.com/link/map/${encodeURIComponent(uiText.location.venueTitle)},${siteConfig.location.coordinates.lat},${siteConfig.location.coordinates.lng}`} target="_blank" rel="noopener noreferrer" className="flex flex-row items-center justify-center gap-2 py-3 px-4 rounded-xl bg-white hover:bg-gray-50 transition-all shadow-sm border border-gray-200">
             <div className="w-8 h-8 flex items-center justify-center rounded-lg overflow-hidden"><img src={loadImage('kakaonav')} alt="카카오내비" className="w-full h-full object-cover" /></div>
