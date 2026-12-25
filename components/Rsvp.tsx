@@ -6,6 +6,7 @@ import { signInAnonymously } from 'firebase/auth';
 import { rsvpId } from '@/lib/settings.mjs';
 import { serverTimestamp, doc, setDoc } from 'firebase/firestore';
 import { useWeddingData } from '@/hooks/useWeddingData';
+import { demoNotice, isDemo } from '@/config/demo-info';
 import { uiText } from '@/config/ui-text';
 
 interface RsvpProps {
@@ -14,6 +15,7 @@ interface RsvpProps {
 
 const Rsvp: React.FC<RsvpProps> = ({ onModalStateChange }) => {
     const { weddingData } = useWeddingData();
+    const canSubmit = isDemo || Boolean(db);
     const [isModalOpen, setIsModalOpen] = useState(false);
 
     useModalBackHandler(isModalOpen, () => {
@@ -35,9 +37,13 @@ const Rsvp: React.FC<RsvpProps> = ({ onModalStateChange }) => {
     const [childCount, setChildCount] = useState(0); // 미취학아동 0명 가능
 
     const handleSubmit = async () => {
-        if (!db || !auth) return;
+        if (!isDemo && (!db || !auth)) return;
         if (!side || !attendance || !name.trim() || !/^\d{4}$/.test(phone)) {
             alert(weddingData.rsvp.alert.allFields);
+            return;
+        }
+        if (isDemo) {
+            setStep('success');
             return;
         }
 
@@ -115,12 +121,13 @@ const Rsvp: React.FC<RsvpProps> = ({ onModalStateChange }) => {
                         <p className="pt-2 font-gowoon text-sm opacity-80">{weddingData.common.location.name}</p>
                     </div>
 
+                    {isDemo && <p className="text-sm font-gowoon text-gray-600 mb-4">{demoNotice}</p>}
                     <button
-                        disabled={!db}
+                        disabled={!canSubmit}
                         onClick={handleOpen}
                         className="w-full py-4 bg-[#8E8E8E] text-white rounded-xl text-sm font-nanumsquare hover:bg-[#7a7a7a] transition-colors"
                     >
-                        {db ? weddingData.rsvp.card.button : setupMessage}
+                        {canSubmit ? weddingData.rsvp.card.button : setupMessage}
                     </button>
                 </div>
             </motion.div>

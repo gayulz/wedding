@@ -1,6 +1,8 @@
 import { privateInfoFromEnv } from '../lib/private-info';
 
 export const demoOrigin = 'https://bong-yul-invitation.netlify.app';
+export const isDemo = typeof window !== 'undefined' && window.location.origin === demoOrigin;
+export const demoNotice = '데모입니다. 입력한 내용은 저장되거나 전송되지 않습니다.';
 
 const sampleFields = {
     GROOM_NAME: '김하늘', GROOM_FIRST_NAME: '하늘', GROOM_PHONE: '010-****-**01',

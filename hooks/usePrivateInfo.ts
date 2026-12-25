@@ -1,4 +1,4 @@
-import { demoInfo, demoOrigin } from '../config/demo-info';
+import { demoInfo, isDemo } from '../config/demo-info';
 import { useState, useEffect } from 'react';
 
 /**
@@ -81,7 +81,7 @@ export function usePrivateInfo() {
 
         // [NEW] 데모 포트폴리오를 위한 더미 데이터 반환
         const fetchData = async (): Promise<PrivateInfo> => {
-            if (window.location.origin === demoOrigin) return demoInfo;
+            if (isDemo) return demoInfo;
             return {
                 groom: {
                     name: '김철수',

@@ -2,7 +2,11 @@
 
 제 결혼식에 실제로 쓴 모바일 청첩장입니다. 업체 견적을 받아보고 만들기 시작했다가 결국 직접 다 짰습니다. 식이 끝나고 그냥 묵히기 아까워서 공개합니다.
 
-**데모** — [bong-yul-invitation.netlify.app](https://bong-yul-invitation.netlify.app)
+**[데모 체험판](https://bong-yul-invitation.netlify.app)**
+
+참석 응답과 방명록을 체험할 수 있습니다. 입력한 내용은 서버로 전송되지 않으며 새로고침하면 사라집니다.
+`config/demo-info.ts`의 `isDemo`는 브라우저의 현재 출처가 `demoOrigin`과 일치할 때만 참입니다.
+
 오른쪽 아래 버튼으로 예식 전 화면과 예식 후 감사 화면을 오갈 수 있습니다.
 
 > **사용 범위**
@@ -193,7 +197,7 @@ const fetchData = async (): Promise<PrivateInfo> => {
 
 ### (2) 방명록
 
-청첩장 본문과 감사 화면은 같은 방명록을 보여줍니다. 하객이 적은 별명과 메시지는 공개됩니다. 작성과 수정에는 같은 도메인의 `/api/guestbook` 서버 함수가 필요합니다. 로컬에서 함수까지 확인하려면 `netlify dev`를 사용하세요. 설정 순서는 아래 Firestore 보안 규칙 절에 있습니다.
+청첩장 본문과 감사 화면은 같은 방명록을 보여줍니다. 실제 청첩장에서는 하객이 적은 별명과 메시지가 공개됩니다. 실제 글을 작성하거나 수정하려면 같은 도메인의 `/api/guestbook` 서버 함수가 필요합니다. 로컬에서 함수까지 확인하려면 `netlify dev`를 사용하세요. 설정 순서는 아래 Firestore 보안 규칙 절에 있습니다.
 
 ### (3) 감사 화면 날짜 — `config/site.ts`
 
@@ -440,7 +444,7 @@ const ALLOWED_ORIGINS = [
 
 ## Firestore 보안 규칙
 
-1. 사이트 전용 Firebase 프로젝트에서 Firestore를 프로덕션 모드로 만드세요. `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`를 설정하세요. 필수값이 비어 있거나 예제값이면 참석 등록과 방명록을 사용할 수 없습니다.
+1. 사이트 전용 Firebase 프로젝트에서 Firestore를 프로덕션 모드로 만드세요. `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`를 설정하세요. 실제 청첩장에서는 필수값이 비어 있거나 예제값이면 참석 등록과 방명록을 사용할 수 없습니다.
 2. Authentication에서 익명 로그인과 이메일/비밀번호 로그인을 활성화하세요. 이메일 계정을 두 개 만듭니다. 하나는 관리자용이고 하나는 방명록 함수 전용입니다.
 3. Firestore 콘솔에서 `access/admin` 문서의 문자열 필드 `uid`에 관리자의 Authentication UID를 넣으세요. `access/writer` 문서의 `uid`에는 함수 계정의 UID를 넣으세요. 각 계정은 다른 비밀번호를 사용합니다.
 4. 같은 Firebase 프로젝트를 Google Cloud 콘솔에서 선택하세요. **API 및 서비스 > 사용자 인증 정보 > 사용자 인증 정보 만들기 > API 키**에서 방명록 함수 전용 키를 발급하세요. 이 키를 `GUESTBOOK_API_KEY`로 사용합니다. 키의 API 제한에서 Identity Toolkit API(로그인), Token Service API(토큰 갱신), Cloud Firestore API를 허용하세요. 서버에서 호출하므로 웹사이트 리퍼러 제한은 적용하지 마세요. [Firebase API 키 관리](https://firebase.google.com/docs/projects/api-keys)

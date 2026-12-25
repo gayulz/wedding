@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useModalBackHandler } from '@/hooks/useModalBackHandler';
+import { demoNotice, isDemo } from '@/config/demo-info';
 import { weddingData } from '@/data/content';
 import { db, setupMessage } from '@/lib/firebase';
 import { collection, onSnapshot, orderBy, query, Timestamp } from 'firebase/firestore';
@@ -16,13 +17,21 @@ interface GuestbookProps {
   onModalStateChange: (isOpen: boolean) => void;
 }
 
+// 청첩장과 감사 화면을 오갈 때도 새로고침 전까지 같은 글을 보여준다.
+let demoEntries: GuestbookEntry[] = isDemo ? [
+  { id: 'legacy_demo_1', name: '지우', message: '두 분의 결혼을 축하해요!', createdAt: Timestamp.now() },
+  { id: 'legacy_demo_2', name: '도윤', message: '함께하는 날마다 웃음이 가득하길 바라요.', createdAt: Timestamp.now() },
+  { id: 'legacy_demo_3', name: '수아', message: '결혼식 날 만나서 꼭 축하해 줄게!', createdAt: Timestamp.now() }
+] : [];
+const demoPasswords = new Map<string, string>();
+
 const Guestbook: React.FC<GuestbookProps> = ({ onModalStateChange }) => {
   const [showWritePopup, setShowWritePopup] = useState(false);
   const [showEditPopup, setShowEditPopup] = useState(false);
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
-  const [entries, setEntries] = useState<GuestbookEntry[]>([]);
+  const [entries, setEntries] = useState<GuestbookEntry[]>(demoEntries);
   const [listError, setListError] = useState('');
   const [loading, setLoading] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -107,6 +116,20 @@ const Guestbook: React.FC<GuestbookProps> = ({ onModalStateChange }) => {
   }, []);
 
   async function save(method: string, fields: Record<string, string>) {
+    if (isDemo) {
+      const message = fields.message.trim();
+      if (method === 'POST') {
+        const id = crypto.randomUUID();
+        demoPasswords.set(id, fields.password);
+        demoEntries = [{ id, name: fields.name.trim(), message, createdAt: Timestamp.now() }, ...demoEntries];
+      } else {
+        if (demoPasswords.get(fields.id) !== fields.password) throw new Error(weddingData.guestbook.alert.passwordMismatch);
+        demoEntries = demoEntries.map(entry => entry.id === fields.id ? { ...entry, message } : entry);
+      }
+      setEntries(demoEntries);
+      return;
+    }
+
     const response = await fetch('/api/guestbook', {
       method,
       headers: { 'Content-Type': 'application/json' },
@@ -275,6 +298,7 @@ const Guestbook: React.FC<GuestbookProps> = ({ onModalStateChange }) => {
         <h2 className="text-2xl font-myeongjo text-gray-800 mb-6 leading-tight">{weddingData.guestbook.title}</h2>
         <div className="w-8 h-[1px] bg-gray-200 mx-auto mb-8"></div>
         <p className="text-sm font-gowoon text-gray-500">{weddingData.guestbook.subtitle}</p>
+        {isDemo && <p className="text-sm font-gowoon text-gray-600 mt-4">{demoNotice}</p>}
       </motion.div>
 
       {/* 방명록 목록 */}
@@ -366,7 +390,7 @@ const Guestbook: React.FC<GuestbookProps> = ({ onModalStateChange }) => {
         <motion.button
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          disabled={!db}
+          disabled={!isDemo && !db}
           onClick={(e) => {
             e.stopPropagation();
             setShowWritePopup(true);
