@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useModalBackHandler } from '@/hooks/useModalBackHandler';
-import { db } from '@/lib/firebase';
-import { collection, addDoc, serverTimestamp, query, where, getDocs, doc, updateDoc } from 'firebase/firestore';
+import { auth, db, setupMessage } from '@/lib/firebase';
+import { signInAnonymously } from 'firebase/auth';
+import { rsvpId } from '@/lib/settings.mjs';
+import { serverTimestamp, doc, setDoc } from 'firebase/firestore';
 import { useWeddingData } from '@/hooks/useWeddingData';
 import { uiText } from '@/config/ui-text';
 
@@ -23,7 +25,6 @@ const Rsvp: React.FC<RsvpProps> = ({ onModalStateChange }) => {
     });
     const [submitting, setSubmitting] = useState(false);
     const [step, setStep] = useState<'form' | 'success'>('form');
-    const [isUpdate, setIsUpdate] = useState(false);
 
     // Form State
     const [side, setSide] = useState<'groom' | 'bride' | null>(null);
@@ -34,51 +35,27 @@ const Rsvp: React.FC<RsvpProps> = ({ onModalStateChange }) => {
     const [childCount, setChildCount] = useState(0); // 미취학아동 0명 가능
 
     const handleSubmit = async () => {
-        if (!side || !attendance || !name || !phone) {
+        if (!db || !auth) return;
+        if (!side || !attendance || !name.trim() || !/^\d{4}$/.test(phone)) {
             alert(weddingData.rsvp.alert.allFields);
             return;
         }
 
         setSubmitting(true);
         try {
-            // 중복 체크
-            const q = query(
-                collection(db, 'rsvp'),
-                where('guest_name', '==', name),
-                where('guest_phone', '==', phone)
-            );
-
-            const querySnapshot = await getDocs(q);
-
-            if (!querySnapshot.empty) {
-                // 이미 존재하면 업데이트
-                const docId = querySnapshot.docs[0].id;
-                const docRef = doc(db, 'rsvp', docId);
-
-                await updateDoc(docRef, {
-                    guest: side === 'groom' ? uiText.rsvp.guestValue.groom : uiText.rsvp.guestValue.bride,
-                    visited: attendance === 'yes',
-                    adult_count: adultCount,
-                    child_count: childCount,
-                    timestamp: serverTimestamp()
-                });
-
-                setIsUpdate(true);
-                setStep('success');
-                return;
-            }
-
-            // 없으면 새로 추가
-            await addDoc(collection(db, 'rsvp'), {
+            await auth.authStateReady();
+            const user = auth.currentUser ?? (await signInAnonymously(auth)).user;
+            const id = await rsvpId(user.uid, name, phone);
+            await setDoc(doc(db, 'rsvp', id), {
+                owner: user.uid,
                 guest: side === 'groom' ? uiText.rsvp.guestValue.groom : uiText.rsvp.guestValue.bride,
-                guest_name: name,
+                guest_name: name.trim(),
                 guest_phone: phone,
                 visited: attendance === 'yes',
                 adult_count: adultCount,
                 child_count: childCount,
                 timestamp: serverTimestamp()
             });
-            setIsUpdate(false);
             setStep('success');
         } catch (error) {
             console.error('Error saving document: ', error);
@@ -101,7 +78,6 @@ const Rsvp: React.FC<RsvpProps> = ({ onModalStateChange }) => {
             setPhone('');
             setAdultCount(1);
             setChildCount(0);
-            setIsUpdate(false);
         }, 300);
     };
 
@@ -140,10 +116,11 @@ const Rsvp: React.FC<RsvpProps> = ({ onModalStateChange }) => {
                     </div>
 
                     <button
+                        disabled={!db}
                         onClick={handleOpen}
                         className="w-full py-4 bg-[#8E8E8E] text-white rounded-xl text-sm font-nanumsquare hover:bg-[#7a7a7a] transition-colors"
                     >
-                        {weddingData.rsvp.card.button}
+                        {db ? weddingData.rsvp.card.button : setupMessage}
                     </button>
                 </div>
             </motion.div>
@@ -296,6 +273,7 @@ const Rsvp: React.FC<RsvpProps> = ({ onModalStateChange }) => {
                                             <input
                                                 type="text"
                                                 value={name}
+                                                maxLength={60}
                                                 onChange={(e) => setName(e.target.value)}
                                                 placeholder={weddingData.rsvp.form.name.placeholder}
                                                 className="w-full px-4 py-3 rounded-xl border border-gray-300 text-gray-900 text-sm focus:outline-none focus:border-gray-500 transition-colors font-nanumsquare placeholder:text-gray-400"
@@ -333,7 +311,7 @@ const Rsvp: React.FC<RsvpProps> = ({ onModalStateChange }) => {
                                         <i className="fa-solid fa-check text-2xl"></i>
                                     </div>
                                     <h3 className="text-xl font-myeongjo text-gray-900 mb-2 font-bold">
-                                        {isUpdate ? weddingData.rsvp.success.update : weddingData.rsvp.success.new}
+                                        {weddingData.rsvp.success.new}
                                     </h3>
                                     <p className="text-sm text-gray-600 mb-8 font-medium whitespace-pre-line">
                                         {weddingData.rsvp.success.message}

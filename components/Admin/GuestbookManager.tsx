@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, query, orderBy, onSnapshot, deleteDoc, doc, Timestamp } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, writeBatch, doc, Timestamp } from 'firebase/firestore';
 
 interface GuestbookEntry {
     id: string;
@@ -12,11 +12,12 @@ interface GuestbookEntry {
 const GuestbookManager: React.FC = () => {
     const [entries, setEntries] = useState<GuestbookEntry[]>([]);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState(false);
     const [selectedEntry, setSelectedEntry] = useState<GuestbookEntry | null>(null);
 
     useEffect(() => {
         const q = query(
-            collection(db, 'guestbook'),
+            collection(db, 'guestbookPublic'),
             orderBy('createdAt', 'desc')
         );
 
@@ -30,7 +31,7 @@ const GuestbookManager: React.FC = () => {
             });
             setEntries(newEntries);
             setLoading(false);
-        });
+        }, () => { setEntries([]); setLoadError(true); setLoading(false); });
 
         return () => unsubscribe();
     }, []);
@@ -38,7 +39,10 @@ const GuestbookManager: React.FC = () => {
     const handleDelete = async (id: string) => {
         if (window.confirm('정말 삭제하시겠습니까? (복구 불가)')) {
             try {
-                await deleteDoc(doc(db, 'guestbook', id));
+                const batch = writeBatch(db);
+                batch.delete(doc(db, 'guestbookPublic', id));
+                batch.delete(doc(db, 'guestbookSecrets', id));
+                await batch.commit();
                 alert('삭제되었습니다.');
                 setSelectedEntry(null);
             } catch (error) {
@@ -48,6 +52,7 @@ const GuestbookManager: React.FC = () => {
         }
     };
 
+    if (loadError) return <p role="alert">관리 권한 또는 연결 상태를 확인해 주세요.</p>;
     if (loading) return <div className="text-center p-8 text-white">데이터 불러오는 중...</div>;
 
     return (

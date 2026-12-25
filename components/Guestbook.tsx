@@ -1,29 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useModalBackHandler } from '@/hooks/useModalBackHandler';
-// Firebase 관련 import 제거 및 로컬 데모 환경 구성
 import { weddingData } from '@/data/content';
-
-// Firestore의 Timestamp 대신 사용할 Mock 객체
-class MockTimestamp {
-  date: Date;
-  constructor(date: Date = new Date()) {
-    this.date = date;
-  }
-  toDate() {
-    return this.date;
-  }
-  static now() {
-    return new MockTimestamp();
-  }
-}
+import { db, setupMessage } from '@/lib/firebase';
+import { collection, onSnapshot, orderBy, query, Timestamp } from 'firebase/firestore';
 
 interface GuestbookEntry {
   id: string;
   name: string;
-  password: string;
   message: string;
-  createdAt: MockTimestamp;
+  createdAt: Timestamp;
 }
 
 interface GuestbookProps {
@@ -36,29 +22,8 @@ const Guestbook: React.FC<GuestbookProps> = ({ onModalStateChange }) => {
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
-  const [entries, setEntries] = useState<GuestbookEntry[]>([
-    {
-      id: 'demo1',
-      name: '홍길동',
-      password: '1234',
-      message: '결혼을 진심으로 축하드립니다. 행복하게 잘 사세요!! 😊',
-      createdAt: new MockTimestamp(new Date(Date.now() - 1000 * 60 * 60 * 24))
-    },
-    {
-      id: 'demo2',
-      name: '이개발',
-      password: '1234',
-      message: '오랜 기간 만나온 두 사람의 앞날에 축복만 가득하길 바랍니다!',
-      createdAt: new MockTimestamp(new Date(Date.now() - 1000 * 60 * 60 * 2))
-    },
-    {
-      id: 'demo3',
-      name: '김친구',
-      password: '1234',
-      message: '정말 예쁜 부부네요! 앞으로도 지금처럼 예쁜 사랑하세요 💖',
-      createdAt: new MockTimestamp(new Date(Date.now() - 1000 * 60 * 30))
-    }
-  ]);
+  const [entries, setEntries] = useState<GuestbookEntry[]>([]);
+  const [listError, setListError] = useState('');
   const [loading, setLoading] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
 
@@ -102,7 +67,6 @@ const Guestbook: React.FC<GuestbookProps> = ({ onModalStateChange }) => {
   const [editingEntry, setEditingEntry] = useState<GuestbookEntry | null>(null);
   const [editPassword, setEditPassword] = useState('');
   const [editMessage, setEditMessage] = useState('');
-  const [showPasswordPopup, setShowPasswordPopup] = useState(false);
 
   // 커스텀 alert 팝업
   const [alertMessage, setAlertMessage] = useState('');
@@ -110,18 +74,12 @@ const Guestbook: React.FC<GuestbookProps> = ({ onModalStateChange }) => {
 
   // [MIG] 통합 뒤로가기 핸들러
   // 어떤 팝업이든 열려있으면 true
-  const isAnyPopupOpen = showWritePopup || showEditPopup || showPasswordPopup || showAlert;
+  const isAnyPopupOpen = showWritePopup || showEditPopup || showAlert;
 
   useModalBackHandler(isAnyPopupOpen, () => {
     // 열려있는 순서대로 닫기 (우선순위가 있다면 조정)
     if (showAlert) {
       setShowAlert(false);
-      return;
-    }
-    if (showPasswordPopup) {
-      setShowPasswordPopup(false);
-      setEditingEntry(null);
-      setEditPassword('');
       return;
     }
     if (showEditPopup) {
@@ -140,10 +98,25 @@ const Guestbook: React.FC<GuestbookProps> = ({ onModalStateChange }) => {
     setShowAlert(true);
   };
 
-  // 실시간 방명록 불러오기 (데모에서는 초기 더미 데이터로 대체)
   useEffect(() => {
-    // 아무 작업 안함 (더미 데이터 사용)
+    if (!db) return;
+    return onSnapshot(query(collection(db, 'guestbookPublic'), orderBy('createdAt', 'desc')), snapshot => {
+      setEntries(snapshot.docs.map(post => ({ ...post.data(), id: post.id } as GuestbookEntry)));
+      setListError('');
+    }, () => setListError('방명록을 불러올 수 없습니다.'));
   }, []);
+
+  async function save(method: string, fields: Record<string, string>) {
+    const response = await fetch('/api/guestbook', {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(fields)
+    });
+    if (response.status === 403) throw new Error(weddingData.guestbook.alert.passwordMismatch);
+    if (response.status === 429) throw new Error('15분 후에 다시 시도해 주세요.');
+    if (response.status === 503) throw new Error(setupMessage);
+    if (!response.ok || !(await response.json()).saved) throw new Error(weddingData.guestbook.alert.fail);
+  }
 
   // 스크롤 이벤트 제어
   useEffect(() => {
@@ -188,16 +161,7 @@ const Guestbook: React.FC<GuestbookProps> = ({ onModalStateChange }) => {
 
     setLoading(true);
     try {
-      // 로컬 상태로 로직 대체 (Mock)
-      const newEntry: GuestbookEntry = {
-        id: `demo_new_${Date.now()}`,
-        name: name.trim(),
-        password: password,
-        message: message.trim(),
-        createdAt: MockTimestamp.now()
-      };
-      
-      setEntries([newEntry, ...entries]);
+      await save('POST', { name, password, message });
 
       setName('');
       setPassword('');
@@ -215,31 +179,17 @@ const Guestbook: React.FC<GuestbookProps> = ({ onModalStateChange }) => {
   const handleEditClick = (entry: GuestbookEntry) => {
     setEditingEntry(entry);
     setEditPassword('');
-    setShowPasswordPopup(true);
-  };
-
-  // 비밀번호 확인
-  const handlePasswordVerify = () => {
-    if (!editPassword.trim() || editPassword.length !== 4 || !/^\d{4}$/.test(editPassword)) {
-      showCustomAlert(weddingData.guestbook.alert.password);
-      return;
-    }
-    if (!editingEntry) return;
-
-    if (editPassword !== editingEntry.password) {
-      showCustomAlert(weddingData.guestbook.alert.passwordMismatch);
-      setEditPassword('');
-      return;
-    }
-
-    setEditMessage(editingEntry.message);
-    setShowPasswordPopup(false);
+    setEditMessage(entry.message);
     setShowEditPopup(true);
   };
 
   // 수정 처리
   const handleEdit = async () => {
     if (!editingEntry) return;
+    if (!/^\d{4}$/.test(editPassword)) {
+      showCustomAlert(weddingData.guestbook.alert.password);
+      return;
+    }
     if (!editMessage.trim()) {
       showCustomAlert(weddingData.guestbook.alert.message);
       return;
@@ -251,9 +201,7 @@ const Guestbook: React.FC<GuestbookProps> = ({ onModalStateChange }) => {
 
     setLoading(true);
     try {
-      setEntries(entries.map(e => 
-        e.id === editingEntry.id ? { ...e, message: editMessage.trim() } : e
-      ));
+      await save('PATCH', { id: editingEntry.id, password: editPassword, message: editMessage });
 
       setEditingEntry(null);
       setEditPassword('');
@@ -269,7 +217,7 @@ const Guestbook: React.FC<GuestbookProps> = ({ onModalStateChange }) => {
 
   // 팝업 오픈 시 배경 스크롤 잠금
   useEffect(() => {
-    const isAnyPopupOpen = showWritePopup || showEditPopup || showPasswordPopup || showAlert;
+    const isAnyPopupOpen = showWritePopup || showEditPopup || showAlert;
     if (isAnyPopupOpen) {
       document.body.style.overflow = 'hidden';
       onModalStateChange(true);
@@ -281,7 +229,7 @@ const Guestbook: React.FC<GuestbookProps> = ({ onModalStateChange }) => {
       document.body.style.overflow = '';
       onModalStateChange(false);
     };
-  }, [showWritePopup, showEditPopup, showPasswordPopup, showAlert, onModalStateChange]);
+  }, [showWritePopup, showEditPopup, showAlert, onModalStateChange]);
 
   return (
     <div
@@ -348,12 +296,12 @@ const Guestbook: React.FC<GuestbookProps> = ({ onModalStateChange }) => {
                     <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-b from-transparent via-white/80 to-white z-10" />
                   )}
                   {/* 수정 버튼 (아이콘) */}
-                  <button
-                    onClick={() => handleEditClick(entry)}
-                    className="absolute top-4 right-4 text-gray-300 hover:text-gray-500 transition-colors"
-                  >
-                    <i className="fa-solid fa-xmark text-sm"></i>
-                  </button>
+                  {!entry.id.startsWith('legacy_') && (
+                    <button onClick={() => handleEditClick(entry)} aria-label="방명록 글 수정"
+                      className="absolute top-4 right-4 text-gray-300 hover:text-gray-500 transition-colors">
+                      <i className="fa-solid fa-pen text-sm" />
+                    </button>
+                  )}
 
                   {/* 메시지 본문 */}
                   <p className="text-[14px] leading-relaxed text-gray-700 font-nanumsquare mb-6 whitespace-pre-wrap break-words">
@@ -412,12 +360,13 @@ const Guestbook: React.FC<GuestbookProps> = ({ onModalStateChange }) => {
             )}
           </>
         ) : (
-          <p className="text-center text-gray-400 text-xs py-10 font-gowoon">{weddingData.guestbook.empty}</p>
+          <p className="text-center text-gray-400 text-xs py-10 font-gowoon">{!db ? setupMessage : listError || weddingData.guestbook.empty}</p>
         )}
 
         <motion.button
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
+          disabled={!db}
           onClick={(e) => {
             e.stopPropagation();
             setShowWritePopup(true);
@@ -463,6 +412,7 @@ const Guestbook: React.FC<GuestbookProps> = ({ onModalStateChange }) => {
               <div className="space-y-4 pt-4">
                 <input
                   type="text"
+                  maxLength={60}
                   placeholder={weddingData.guestbook.write.placeholder.name}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -501,63 +451,6 @@ const Guestbook: React.FC<GuestbookProps> = ({ onModalStateChange }) => {
         )}
       </AnimatePresence>
 
-      {/* 비밀번호 확인 팝업 */}
-      <AnimatePresence>
-        {showPasswordPopup && editingEntry && (
-          <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => {
-                setShowPasswordPopup(false);
-                setEditingEntry(null);
-                setEditPassword('');
-              }}
-              className="absolute inset-0 bg-black/40"
-            />
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              className="w-full max-w-xs bg-white rounded-2xl p-8 space-y-6 z-10 shadow-2xl"
-            >
-              <h3 className="text-center font-myeongjo text-lg text-gray-800">{weddingData.guestbook.password.title}</h3>
-              <input
-                type="password"
-                placeholder={weddingData.guestbook.password.placeholder}
-                value={editPassword}
-                onChange={(e) => {
-                  const value = e.target.value.replace(/\D/g, '').slice(0, 4);
-                  setEditPassword(value);
-                }}
-                maxLength={4}
-                autoFocus
-                className="w-full bg-[#f8f8f8] border border-gray-100 rounded-xl p-4 text-center text-sm font-nanumsquare focus:outline-none"
-              />
-              <div className="flex gap-2">
-                <button
-                  onClick={() => {
-                    setShowPasswordPopup(false);
-                    setEditingEntry(null);
-                    setEditPassword('');
-                  }}
-                  className="flex-1 py-3 bg-gray-100 text-gray-500 rounded-xl text-xs font-nanumsquare"
-                >
-                  {weddingData.guestbook.password.cancel}
-                </button>
-                <button
-                  onClick={handlePasswordVerify}
-                  className="flex-1 py-3 bg-[#8E8E8E] text-white rounded-xl text-xs font-nanumsquare font-bold"
-                >
-                  {weddingData.guestbook.password.confirm}
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
       {/* 수정 팝업 */}
       <AnimatePresence>
         {showEditPopup && editingEntry && (
@@ -588,6 +481,10 @@ const Guestbook: React.FC<GuestbookProps> = ({ onModalStateChange }) => {
                 <div className="px-4 py-2 bg-gray-50 rounded-lg text-xs font-nanumsquare text-gray-400">
                   작성자: {editingEntry.name}
                 </div>
+                <input type="password" inputMode="numeric" maxLength={4}
+                  aria-label="수정 비밀번호" placeholder="작성할 때 입력한 비밀번호"
+                  value={editPassword} onChange={e => setEditPassword(e.target.value.replace(/\D/g, ''))}
+                  className="w-full border rounded-xl p-3 text-sm" />
                 <textarea
                   value={editMessage}
                   onChange={(e) => setEditMessage(e.target.value.slice(0, 200))}

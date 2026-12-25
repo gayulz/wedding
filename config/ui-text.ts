@@ -144,9 +144,9 @@ export const uiText = {
         fold: "접기",
         write: {
             title: "축하 메시지 작성하기",
-            subtitle: "저희 둘의 결혼을 함께 축하해 주세요",
+            subtitle: "별명과 축하 글은 청첩장에 공개됩니다.",
             placeholder: {
-                name: "성함을 남겨주세요",
+                name: "공개할 별명을 입력해 주세요",
                 password: "비밀번호를 입력해 주세요 (숫자 4자리)",
                 message: "200자 이내로 작성해 주세요"
             },

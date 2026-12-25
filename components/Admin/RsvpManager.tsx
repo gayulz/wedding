@@ -16,6 +16,7 @@ interface RsvpEntry {
 const RsvpManager: React.FC = () => {
     const [entries, setEntries] = useState<RsvpEntry[]>([]);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState(false);
     const [filterSide, setFilterSide] = useState<'all' | '신랑' | '신부'>('all');
     const [filterAtt, setFilterAtt] = useState<'all' | 'attend' | 'absent'>('all');
 
@@ -35,7 +36,7 @@ const RsvpManager: React.FC = () => {
             });
             setEntries(newEntries);
             setLoading(false);
-        });
+        }, () => { setEntries([]); setLoadError(true); setLoading(false); });
 
         return () => unsubscribe();
     }, []);
@@ -81,6 +82,7 @@ const RsvpManager: React.FC = () => {
     const currentListAdults = filteredEntries.reduce((acc, curr) => acc + (curr.adult_count || 0), 0);
     const currentListChildren = filteredEntries.reduce((acc, curr) => acc + (curr.child_count || 0), 0);
 
+    if (loadError) return <p role="alert">관리 권한 또는 연결 상태를 확인해 주세요.</p>;
     if (loading) return <div className="text-center p-8 text-white">데이터 불러오는 중...</div>;
 
     return (

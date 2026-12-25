@@ -1,0 +1,44 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function role(name) {
+      return request.auth != null &&
+        get(/databases/$(database)/documents/access/$(name)).data.uid == request.auth.uid;
+    }
+    match /access/admin {
+      allow get: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+    match /rsvp/{id} {
+      function valid() {
+        let d = request.resource.data;
+        return request.auth != null && d.owner == request.auth.uid &&
+          d.keys().hasOnly(['owner','guest','guest_name','guest_phone','visited','adult_count','child_count','timestamp']) &&
+          d.guest in ['신랑', '신부'] && d.guest_name is string &&
+          d.guest_name.size() > 0 && d.guest_name.size() <= 60 &&
+          d.guest_phone is string && d.guest_phone.matches('[0-9]{4}') &&
+          d.visited is bool && d.adult_count is int && d.adult_count >= 1 && d.adult_count <= 10 &&
+          d.child_count is int && d.child_count >= 0 && d.child_count <= 10 &&
+          d.timestamp == request.time;
+      }
+      allow create: if valid();
+      allow update: if valid() && resource.data.owner == request.auth.uid;
+      allow read, delete: if role('admin');
+    }
+    match /guestbookPublic/{id} {
+      function safeFields() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['name','message','createdAt']) &&
+          d.name is string && d.name.size() > 0 && d.name.size() <= 60 &&
+          d.message is string && d.message.size() > 0 && d.message.size() <= 300 &&
+          d.createdAt is timestamp;
+      }
+      allow read: if true;
+      allow create, update: if role('writer') && safeFields();
+      allow delete: if role('admin');
+    }
+    match /guestbookSecrets/{id} {
+      allow get, create, update: if role('writer');
+      allow delete: if role('admin');
+    }
+  }
+}

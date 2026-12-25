@@ -7,7 +7,7 @@
     ],
     "headers": [
         {
-            "source": "/api/(.*)",
+            "source": "/api/private-info",
             "headers": [
                 {
                     "key": "Cache-Control",
